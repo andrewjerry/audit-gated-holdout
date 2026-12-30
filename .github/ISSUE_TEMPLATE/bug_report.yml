@@ -1,0 +1,26 @@
+name: Bug report
+description: Report a defect or unexpected behavior in audit-gated-holdout
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps
+      description: Minimal code or steps to reproduce the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected vs actual behavior
+      description: Describe what you expected to happen and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Runtime and OS version
+      placeholder: "Python 3.12 / macOS 15 or Ubuntu 24.04"
+    validations:
+      required: true
