@@ -34,7 +34,9 @@ with ExperimentLedger("var/ledger.db") as ledger:
         EvaluationRun("candidate-v1", {"score": 0.86}, fold_scores=(0.83, 0.85, 0.87, 0.89)),
         baseline_metrics={"score": 0.80},
     )
-    print(f"promoted={decision.promoted} trials={decision.trial_count} deflated={decision.deflated_score:.4f}")
+    print(
+        f"promoted={decision.promoted} trials={decision.trial_count} deflated={decision.deflated_score:.4f}"
+    )
 
 vault = partitioner.holdout_vault(dataset_id="eval-v1", access_log="var/holdout_access.jsonl")
 token = request_human_holdout_access("reviewer@example.com", "release verification")
