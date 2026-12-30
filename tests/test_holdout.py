@@ -6,6 +6,7 @@ import ast
 import copy
 import datetime as dt
 import json
+import threading
 from pathlib import Path
 
 import pytest
@@ -151,3 +152,40 @@ def test_gates_module_never_imports_holdout() -> None:
     assert not any(
         mod == "holdout" or mod.endswith(".holdout") or ".holdout." in mod for mod in imported
     )
+
+
+def test_concurrent_unlocks_preserve_hash_chain(tmp_path: Path) -> None:
+    log_path = tmp_path / "concurrent_access.jsonl"
+    part = DatasetPartitioner(list(range(10)), PartitionSpec(0.6, 0.2, 0.2))
+    vault = part.holdout_vault(dataset_id="concurrent-eval", access_log=log_path)
+
+    thread_count = 16
+    barrier = threading.Barrier(thread_count)
+    errors: list[BaseException] = []
+    results: list[tuple[int, ...]] = []
+    results_lock = threading.Lock()
+
+    def worker(idx: int) -> None:
+        token = request_human_holdout_access(f"reviewer-{idx}@example.com", f"check {idx}")
+        try:
+            barrier.wait()
+            unlocked = vault.unlock(token)
+            with results_lock:
+                results.append(unlocked)
+        except BaseException as exc:  # pragma: no cover - asserted empty
+            with results_lock:
+                errors.append(exc)
+
+    threads = [threading.Thread(target=worker, args=(i,)) for i in range(thread_count)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=10)
+        assert not t.is_alive()
+
+    assert errors == []
+    assert len(results) == thread_count
+    verification = verify_audit_log(log_path)
+    assert verification.valid is True
+    assert verification.entry_count == thread_count
+    assert verification.error is None

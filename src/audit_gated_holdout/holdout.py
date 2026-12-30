@@ -19,6 +19,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Generic, TypeVar
 
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - non-POSIX platforms
+    fcntl = None  # type: ignore[assignment]
+
 T = TypeVar("T")
 
 DEFAULT_ACCESS_LOG = Path("var/holdout_access.jsonl")
@@ -27,6 +32,7 @@ GENESIS_HASH = "0" * 64
 # Private sentinel proving a token originated from request_human_holdout_access.
 _MINT_KEY = object()
 _CONSUME_LOCK = threading.Lock()
+_AUDIT_LOG_LOCK = threading.Lock()
 _CONSUMED_TOKEN_IDS: set[str] = set()
 
 
@@ -146,28 +152,36 @@ def _append_audit_entry(
     dataset_id: str,
 ) -> str:
     path = Path(log_path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    prev_hash = _read_chain_head(path)
-    payload: dict[str, Any] = {
-        "ts": dt.datetime.now(dt.UTC).isoformat(),
-        "event": "holdout_access",
-        "token_id": token.token_id,
-        "operator": token.operator,
-        "reason": token.reason,
-        "dataset_id": dataset_id,
-        "prev_hash": prev_hash,
-    }
-    entry_hash = _compute_entry_hash(payload)
-    record = {**payload, "entry_hash": entry_hash}
+    # Serialize chain-head read, append, and fsync across threads and processes.
+    with _AUDIT_LOG_LOCK:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as fh:
+            if fcntl is not None:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            try:
+                prev_hash = _read_chain_head(path)
+                payload: dict[str, Any] = {
+                    "ts": dt.datetime.now(dt.UTC).isoformat(),
+                    "event": "holdout_access",
+                    "token_id": token.token_id,
+                    "operator": token.operator,
+                    "reason": token.reason,
+                    "dataset_id": dataset_id,
+                    "prev_hash": prev_hash,
+                }
+                entry_hash = _compute_entry_hash(payload)
+                record = {**payload, "entry_hash": entry_hash}
 
-    # Flush and fsync both the file and its parent directory before releasing data.
-    with path.open("a", encoding="utf-8") as fh:
-        fh.write(
-            json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=True) + "\n"
-        )
-        fh.flush()
-        os.fsync(fh.fileno())
-    _fsync_directory(path.parent)
+                fh.write(
+                    json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+                    + "\n"
+                )
+                fh.flush()
+                os.fsync(fh.fileno())
+            finally:
+                if fcntl is not None:
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+        _fsync_directory(path.parent)
     return entry_hash
 
 

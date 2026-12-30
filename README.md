@@ -2,10 +2,10 @@
 
 [![CI](https://github.com/andrewjerry/audit-gated-holdout/actions/workflows/ci.yml/badge.svg)](https://github.com/andrewjerry/audit-gated-holdout/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/andrewjerry/audit-gated-holdout)](https://github.com/andrewjerry/audit-gated-holdout/releases)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
 
-Zero-dependency Python library that isolates evaluation holdout data behind single-use capability tokens, fsync'd hash-chained audit logs, append-only SQLite trial accounting, and non-bypassable promotion gates so autonomous agent loops cannot contaminate or p-hack their own benchmarks.
+Isolates evaluation holdout data behind single-use capability tokens, fsync'd hash-chained audit logs, append-only SQLite trial accounting, and non-bypassable promotion gates. Keeps autonomous agent loops from contaminating or p-hacking their own benchmarks.
 
 ## Quickstart
 
@@ -35,7 +35,8 @@ with ExperimentLedger("var/ledger.db") as ledger:
         baseline_metrics={"score": 0.80},
     )
     print(
-        f"promoted={decision.promoted} trials={decision.trial_count} deflated={decision.deflated_score:.4f}"
+        f"promoted={decision.promoted} trials={decision.trial_count} "
+        f"deflated={decision.deflated_score:.4f}"
     )
 
 vault = partitioner.holdout_vault(dataset_id="eval-v1", access_log="var/holdout_access.jsonl")
@@ -53,30 +54,23 @@ promoted=True trials=1 deflated_score=0.8600
 holdout_count=2 audit_valid=True entries=1
 ```
 
-## Scope & Non-Goals
+## Scope
 
-**Does**
+Guards holdout partitions behind single-use `HoldoutAccessToken` capabilities with an `os.fsync()`-flushed, SHA-256 hash-chained JSONL audit entry written before data is returned. Records experiment trials and decisions in an append-only SQLite `ExperimentLedger` (`WAL`, `SYNCHRONOUS = FULL`, triggers blocking `UPDATE`/`DELETE`), and evaluates candidates through `PromotionGate` with trial-count deflation plus `KillSwitch` / `SafetyLimits` checks.
 
-- Isolates evaluation holdout data behind single-use, sentinel-minted `HoldoutAccessToken` capabilities and appends an `os.fsync()`-flushed, SHA-256 hash-chained JSONL audit entry before returning holdout payloads.
-- Records candidate experiment trials, evaluation metrics, and promotion decisions in an append-only SQLite `ExperimentLedger` (`WAL`, `SYNCHRONOUS = FULL`, triggers blocking `UPDATE`/`DELETE`).
-- Evaluates promotion candidates through a non-bypassable `PromotionGate` with multiple-testing deflation from recorded trial counts and fail-closed `KillSwitch` / `SafetyLimits` checks.
-
-**Does not**
-
-- Execute model training, inference, deployment, or any external side effects when a gate returns `promoted=True`.
-- Defend against an attacker with arbitrary code execution in the same Python process or direct filesystem write access to rewrite both datasets and audit logs.
-- Replace distributed RBAC, HSM-backed signing, or external WORM audit storage in multi-tenant production environments.
+Model training, deployment side effects, multi-tenant RBAC, HSM-backed signing, and external WORM storage are out of scope. Same-process arbitrary code execution or direct filesystem write access to rewrite both datasets and logs is outside the threat model.
 
 ## Design Notes
 
-- **Module boundary enforcement:** `gates.py` never imports `holdout.py` (verified by an AST test in `tests/test_holdout.py`), and `GateDecision` is a frozen dataclass with no `promote()` method.
+- **Module boundary enforcement:** `gates.py` never imports `holdout.py` (enforced by an AST test in `tests/test_holdout.py`), and `GateDecision` is a frozen dataclass without a `promote()` method.
+- **Serialized audit chain:** `_append_audit_entry()` locks chain-head reads, writes, and `fsync` under both a `threading.Lock` and `fcntl.flock(LOCK_EX)` (when available) so concurrent `unlock()` calls cannot fork the hash chain.
 - **Fail-closed defaults:** Corrupt audit logs block holdout release, corrupt halt files evaluate as tripped, non-finite metrics (`NaN`/`inf`) and missing `fold_scores` are rejected, and SQLite triggers abort `UPDATE`/`DELETE` mutations on committed ledger rows.
-- **Zero runtime dependencies:** Uses Python 3.11+ standard library only (`sqlite3`, `hashlib`, `hmac`, `json`, `os`, `math`, `dataclasses`, `enum`, `pathlib`, `threading`, `uuid`, `datetime`).
+- **Zero runtime dependencies:** Python 3.11+ standard library only.
 
 ## Status
 
-Active v0.x — APIs may shift before v1.0.
+Pre-1.0 (`v0.x`). APIs may change before `v1.0`.
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE). Copyright 2026 Andrew Jerry.
+Licensed under the [Apache License 2.0](LICENSE).
