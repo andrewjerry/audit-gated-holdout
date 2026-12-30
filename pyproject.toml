@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "audit-gated-holdout"
-version = "0.0.0"
+version = "0.1.0"
 description = "Capability-token holdout isolation, fsync hash-chained audit logs, non-bypassable promotion gates, and fail-closed kill switch for autonomous evaluation loops."
 readme = "README.md"
 license = "Apache-2.0"
