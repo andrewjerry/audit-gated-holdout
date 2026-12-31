@@ -1,7 +1,7 @@
 # audit-gated-holdout
 
 [![CI](https://github.com/andrewjerry/audit-gated-holdout/actions/workflows/ci.yml/badge.svg)](https://github.com/andrewjerry/audit-gated-holdout/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/andrewjerry/audit-gated-holdout)](https://github.com/andrewjerry/audit-gated-holdout/releases)
+[![PyPI](https://img.shields.io/pypi/v/audit-gated-holdout)](https://pypi.org/project/audit-gated-holdout/)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
 
@@ -66,6 +66,10 @@ Model training, deployment side effects, multi-tenant RBAC, HSM-backed signing, 
 - **Serialized audit chain:** `_append_audit_entry()` locks chain-head reads, writes, and `fsync` under both a `threading.Lock` and `fcntl.flock(LOCK_EX)` (when available) so concurrent `unlock()` calls cannot fork the hash chain.
 - **Fail-closed defaults:** Corrupt audit logs block holdout release, corrupt halt files evaluate as tripped, non-finite metrics (`NaN`/`inf`) and missing `fold_scores` are rejected, and SQLite triggers abort `UPDATE`/`DELETE` mutations on committed ledger rows.
 - **Zero runtime dependencies:** Python 3.11+ standard library only.
+
+## Related
+
+- [`agent-boundary-guard`](https://github.com/andrewjerry/agent-boundary-guard): reusable CLI, Claude Code `PostToolUse` hook, and GitHub Action for AST-enforcing module boundaries like `gates.py` vs `holdout.py`.
 
 ## Status
 
