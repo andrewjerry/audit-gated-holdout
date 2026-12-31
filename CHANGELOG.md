@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/andrewjerry/audit-gated-holdout/compare/v0.1.0...v0.1.1) (2026-12-31)
+
+
+### Documentation
+
+* add live registry badges, cross-repo links, and threat-model diagrams ([70c62d8](https://github.com/andrewjerry/audit-gated-holdout/commit/70c62d8e3603d51b71e109d9790c3e989d0b1e77))
+
 ## 0.1.0 (2026-12-30)
 
 
