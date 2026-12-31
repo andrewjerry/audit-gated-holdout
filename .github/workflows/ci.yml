@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Sync locked dev dependencies
-        run: uv sync --locked --dev
+        run: uv sync --frozen --dev
       - name: Format check
         run: uv run ruff format --check
       - name: Lint
